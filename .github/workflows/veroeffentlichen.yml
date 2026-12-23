@@ -1,0 +1,55 @@
+name: Schreiblabor veröffentlichen
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "*.zip"
+      - ".github/workflows/veroeffentlichen.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - name: Dateien holen
+        uses: actions/checkout@v4
+
+      - name: ZIP prüfen und entpacken
+        run: |
+          if [ ! -f schreiblabor.zip ]; then
+            echo "::error::schreiblabor.zip fehlt. Die Datei muss genau so heißen und ganz oben im Repository liegen."
+            exit 1
+          fi
+          mkdir entpackt
+          unzip -q schreiblabor.zip -d entpackt
+          start=$(find entpackt -maxdepth 2 -name index.html | head -n 1)
+          if [ -z "$start" ]; then
+            echo "::error::In der ZIP wurde keine index.html gefunden. Es wurde nichts veröffentlicht."
+            exit 1
+          fi
+          mv "$(dirname "$start")" seite
+
+      - name: GitHub Pages vorbereiten
+        uses: actions/configure-pages@v5
+
+      - name: App hochladen
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: seite
+
+      - name: App veröffentlichen
+        id: seite
+        uses: actions/deploy-pages@v5
